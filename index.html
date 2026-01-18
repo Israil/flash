@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Battery Turn On Flash</title>
+  <style>
+    :root{
+      --bg:#ffffff;
+      --shadow: 0 18px 40px rgba(2,6,23,.12);
+
+      /* theme vars (cycled on click) */
+      --accent:#d7ff2e;
+      --accentSoft: rgba(215,255,46,.38);
+      --accentSoft2: rgba(215,255,46,.18);
+      --flashHot: rgba(215,255,46,.78);
+    }
+
+    *{box-sizing:border-box;}
+    html,body{height:100%;}
+    body{
+      margin:0;
+      background:var(--bg);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+      color:#0f172a;
+    }
+
+    .stage{
+      width:min(980px, 100%);
+      height:min(760px, 90vh);
+      border-radius:26px;
+      background:#fff;
+      border:1px solid rgba(2,6,23,.06);
+      box-shadow: var(--shadow);
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap:18px;
+      position:relative;
+      overflow:hidden;
+    }
+
+    /* keep the background very clean like the reference */
+    .stage::before{
+      content:"";
+      position:absolute;
+      inset:-30%;
+      background:
+        radial-gradient(circle at 48% 52%, var(--accentSoft2), transparent 58%),
+        radial-gradient(circle at 58% 60%, rgba(2,6,23,.02), transparent 60%);
+      pointer-events:none;
+    }
+
+    /* flash overlay */
+    .screen-flash{
+      position:absolute;
+      inset:0;
+      background: radial-gradient(circle at 50% 50%, var(--flashHot), rgba(255,255,255,0) 62%);
+      opacity:0;
+      pointer-events:none;
+      mix-blend-mode: screen;
+    }
+    .stage.firing .screen-flash{ animation: screenFlash .55s ease-out; }
+    @keyframes screenFlash{
+      0%{opacity:0;}
+      12%{opacity:.9;}
+      45%{opacity:.24;}
+      100%{opacity:0;}
+    }
+
+    /* battery area */
+    .battery-wrap{
+      position:relative;
+      width:min(560px, 92%);
+      aspect-ratio: 1.25 / 1;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      transform: rotate(-24deg);
+      filter: drop-shadow(0 22px 18px rgba(2,6,23,.12));
+    }
+
+    .glow{
+      position:absolute;
+      inset:-30%;
+      background: radial-gradient(circle at 50% 52%, var(--accentSoft), transparent 58%);
+      filter: blur(14px);
+      opacity:.95;
+      pointer-events:none;
+      animation: glowIdle 2.8s ease-in-out infinite;
+    }
+
+    @keyframes glowIdle{
+      0%,100%{transform: scale(1); opacity:.78;}
+      50%{transform: scale(1.05); opacity:1;}
+    }
+
+    .stage.firing .glow{ animation: glowFire .75s ease-out; }
+    @keyframes glowFire{
+      0%{transform: scale(1); opacity:.85;}
+      22%{transform: scale(1.18); opacity:1;}
+      100%{transform: scale(1.03); opacity:.84;}
+    }
+
+    /* arcs like the screenshot */
+    .arcs{position:absolute; inset:0; pointer-events:none; opacity:.55;}
+    .arc{
+      position:absolute;
+      border:2px solid rgba(255,255,255,0);
+      border-left-color: transparent;
+      border-bottom-color: transparent;
+      border-radius:999px;
+      width: 300px;
+      height: 300px;
+      transform: rotate(var(--rot));
+      left: var(--x);
+      top: var(--y);
+      opacity:.16;
+    }
+    .arc{ border-top-color: color-mix(in oklab, var(--accent) 78%, white); border-right-color: color-mix(in oklab, var(--accent) 78%, white); }
+    .stage.firing .arc{ animation: arcPulse .65s ease-out; }
+    @keyframes arcPulse{
+      0%{opacity:.05; transform: rotate(var(--rot)) scale(.98);}
+      20%{opacity:.32;}
+      100%{opacity:.10; transform: rotate(calc(var(--rot) + 12deg)) scale(1.04);}
+    }
+
+    /* sparks */
+    .sparks{position:absolute; inset:0; pointer-events:none;}
+    .spark{
+      position:absolute;
+      left:50%;
+      top:50%;
+      width: 6px;
+      height: 26px;
+      border-radius:999px;
+      background: linear-gradient(to bottom, rgba(255,255,255,0), var(--accent), rgba(255,255,255,0));
+      transform: translate(-50%,-50%) rotate(var(--a)) translateY(-180px) scaleY(.7);
+      opacity:0;
+    }
+    .stage.firing .spark{ animation: spark .55s ease-out; }
+    @keyframes spark{
+      0%{opacity:0; transform: translate(-50%,-50%) rotate(var(--a)) translateY(-120px) scaleY(.45);}
+      18%{opacity:1;}
+      100%{opacity:0; transform: translate(-50%,-50%) rotate(var(--a)) translateY(-220px) scaleY(.9);}
+    }
+
+    /* button under battery */
+    .btn{
+      appearance:none;
+      border:none;
+      border-radius:16px;
+      padding:14px 18px;
+      font-weight:900;
+      font-size:18px;
+      letter-spacing:.08em;
+      cursor:pointer;
+      background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 92%, white), color-mix(in oklab, var(--accent) 72%, white));
+      color:#0b1020;
+      box-shadow: 0 14px 26px color-mix(in oklab, var(--accent) 28%, transparent);
+      transition: transform .08s ease, filter .08s ease;
+      z-index:2;
+    }
+    .btn:active{transform: translateY(1px) scale(.99); filter:saturate(1.05);}
+
+    @media (max-width:600px){
+      .btn{font-size:16px; padding:12px 16px;}
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <div class="screen-flash"></div>
+
+    <div class="battery-wrap" aria-label="Glowing battery">
+      <div class="glow"></div>
+
+      <div class="arcs" aria-hidden="true">
+        <div class="arc" style="--rot: 18deg; --x: -10%; --y: 2%; width:320px; height:320px;"></div>
+        <div class="arc" style="--rot: 202deg; --x: 50%; --y: -8%; width:330px; height:330px;"></div>
+        <div class="arc" style="--rot: 318deg; --x: 52%; --y: 44%; width:350px; height:350px;"></div>
+        <div class="arc" style="--rot: 146deg; --x: -6%; --y: 54%; width:370px; height:370px;"></div>
+      </div>
+
+      <div class="sparks" id="sparks" aria-hidden="true"></div>
+
+      <!-- Battery illustration (kept to closely match the reference screenshot) -->
+      <svg width="560" height="420" viewBox="0 0 520 400" role="img" aria-label="Battery">
+        <defs>
+          <linearGradient id="cap" x1="0" x2="1">
+            <stop offset="0" stop-color="#2c2c2c"/>
+            <stop offset="0.6" stop-color="#5a5a5a"/>
+            <stop offset="1" stop-color="#101010"/>
+          </linearGradient>
+          <linearGradient id="body" x1="0" x2="1">
+            <stop offset="0" stop-color="#ffffff"/>
+            <stop offset="1" stop-color="#f7f7f7"/>
+          </linearGradient>
+          <linearGradient id="shadow" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stop-color="rgba(2,6,23,.0)"/>
+            <stop offset="1" stop-color="rgba(2,6,23,.12)"/>
+          </linearGradient>
+          <filter id="softGlow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="10" result="blur"/>
+            <feColorMatrix in="blur" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 12 -6" result="glow"/>
+            <feMerge>
+              <feMergeNode in="glow"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+        </defs>
+
+        <!-- outer neon frame behind the battery -->
+        <g filter="url(#softGlow)">
+          <rect x="120" y="110" width="280" height="160" rx="36" fill="var(--accent)" opacity=".55"/>
+        </g>
+
+        <!-- left cap -->
+        <g>
+          <ellipse cx="135" cy="190" rx="68" ry="62" fill="#111"/>
+          <ellipse cx="145" cy="190" rx="55" ry="50" fill="url(#cap)" opacity=".95"/>
+          <ellipse cx="120" cy="190" rx="48" ry="44" fill="#0b0b0b" opacity=".95"/>
+        </g>
+
+        <!-- right cap -->
+        <g>
+          <ellipse cx="395" cy="190" rx="68" ry="62" fill="#101010"/>
+          <ellipse cx="382" cy="190" rx="55" ry="50" fill="url(#cap)" opacity=".95"/>
+          <ellipse cx="410" cy="190" rx="48" ry="44" fill="#0b0b0b" opacity=".92"/>
+        </g>
+
+        <!-- main body -->
+        <g>
+          <rect x="155" y="120" width="220" height="140" rx="34" fill="url(#body)"/>
+          <rect x="155" y="120" width="220" height="140" rx="34" fill="var(--accent)" opacity=".08"/>
+
+          <!-- neon edge line -->
+          <rect x="153" y="118" width="224" height="144" rx="36" fill="none" stroke="var(--accent)" stroke-width="10" opacity=".85"/>
+
+          <!-- subtle inner shadow -->
+          <rect x="160" y="130" width="210" height="120" rx="30" fill="url(#shadow)" opacity=".55"/>
+        </g>
+
+        <!-- lightning bolt -->
+        <path d="M260 140 L235 200 L270 200 L248 255 L308 180 L275 180 L298 140 Z"
+              fill="var(--accent)" opacity=".85"/>
+      </svg>
+    </div>
+
+    <button class="btn" id="turnOn" type="button">TURN ON</button>
+  </div>
+
+  <script>
+    const stage = document.getElementById('stage');
+    const btn = document.getElementById('turnOn');
+    const sparks = document.getElementById('sparks');
+
+    // Color themes (click cycles them)
+    const themes = [
+      {accent:'#d7ff2e', hotA:0.78}, // lime (reference)
+      {accent:'#22c55e', hotA:0.68}, // green
+      {accent:'#06b6d4', hotA:0.65}, // cyan
+      {accent:'#7c3aed', hotA:0.64}, // violet
+      {accent:'#f59e0b', hotA:0.62}, // amber
+      {accent:'#ef4444', hotA:0.58}, // red
+      {accent:'#ff4dd8', hotA:0.56}  // pink
+    ];
+
+    let idx = 0;
+    let lock = false;
+
+    function hexToRgb(hex){
+      const h = hex.replace('#','');
+      return {
+        r: parseInt(h.slice(0,2),16),
+        g: parseInt(h.slice(2,4),16),
+        b: parseInt(h.slice(4,6),16)
+      };
+    }
+
+    function setTheme(t){
+      const {r,g,b} = hexToRgb(t.accent);
+      document.documentElement.style.setProperty('--accent', t.accent);
+      document.documentElement.style.setProperty('--accentSoft', `rgba(${r},${g},${b},0.38)`);
+      document.documentElement.style.setProperty('--accentSoft2', `rgba(${r},${g},${b},0.18)`);
+      document.documentElement.style.setProperty('--flashHot', `rgba(${r},${g},${b},${t.hotA})`);
+    }
+
+    function makeSparks(){
+      sparks.innerHTML = '';
+      const count = 16;
+      for(let i=0;i<count;i++){
+        const el = document.createElement('div');
+        el.className = 'spark';
+        const a = Math.random()*360;
+        el.style.setProperty('--a', a + 'deg');
+        el.style.height = (18 + Math.random()*20) + 'px';
+        el.style.animationDelay = (Math.random()*0.08) + 's';
+        sparks.appendChild(el);
+      }
+    }
+
+    function fire(){
+      if(lock) return;
+      lock = true;
+
+      // change theme every click
+      idx = (idx + 1) % themes.length;
+      setTheme(themes[idx]);
+
+      makeSparks();
+
+      stage.classList.remove('firing');
+      void stage.offsetWidth; // restart animation
+      stage.classList.add('firing');
+
+      setTimeout(() => {
+        stage.classList.remove('firing');
+        lock = false;
+      }, 700);
+    }
+
+    // initial: match reference lime
+    setTheme(themes[0]);
+
+    btn.addEventListener('click', fire);
+
+    // Space triggers too
+    window.addEventListener('keydown', (e) => {
+      if(e.code === 'Space'){
+        e.preventDefault();
+        fire();
+      }
+    });
+  </script>
+</body>
+</html>
